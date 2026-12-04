@@ -9,3 +9,5 @@
   color:white;
   font-weight:650;
 }
+
+.site-logo{display:block;height:64px;width:auto;max-width:100%;object-fit:contain}@media(max-width:640px){.site-logo{height:46px}}
