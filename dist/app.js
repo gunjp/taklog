@@ -1,6 +1,6 @@
 const $=s=>document.querySelector(s);
 const element=(tag,text='')=>Object.assign(document.createElement(tag),{textContent:text});
-let lists=[[],[],[]],current=0,genre='すべて',limit=24,covers={};
+let lists=[[],[],[]],current=0,genre='すべて',limit=24;
 const genres=['すべて','マダミス','ストプレ','TRPG','オフライン'];
 const messages=lists.map(()=>'読み込み中…');
 const wishOrder=['マダミス','ストプレ','オフライン','TRPG'];
@@ -42,19 +42,18 @@ const sheetBase='https://docs.google.com/spreadsheets/d/1K9HapJ5P6Xvpvs0k0T-is2v
 async function read(tab,index){
  try{
  const direct=sheetBase+encodeURIComponent(tab);
- let res;
- try{res=await fetch(direct,{cache:'no-store',signal:AbortSignal.timeout(9000)});if(!res.ok)throw Error()}catch{res=await fetch('api/sheet/'+index)}
+ const res=await fetch(direct,{cache:'no-store',signal:AbortSignal.timeout(15000)});
  if(!res.ok)throw Error();
  const [head,...data]=csv(await res.text());if(!head.includes('作品名'))throw Error();
  lists[index]=data.map(row=>Object.fromEntries(head.map((key,i)=>[key,(row[i]||'').trim()]))).filter(r=>r.作品名).map(r=>{
- const link=r.リンク,match=/^https:\/\/mdms\.jp\/scenarios\/(\d+)\/?(?:[?#].*)?$/.exec(link);
+ const link=r.リンク;
  const date=r.プレイ日||'',parts=date.split('/').map(Number);
  const yearMonth=parts[0]>=1000 && parts[1]>=1 && parts[1]<=12;
  const shownDate=index===2 && yearMonth?parts[0]+'/'+String(parts[1]).padStart(2,'0'):date;
  const sortDate=parts.length===2 && yearMonth?Date.UTC(parts[0],parts[1]-1,1):parts.length===3?Date.UTC(parts[0],parts[1]-1,parts[2]):parts.length===2?Date.UTC(new Date().getFullYear(),parts[0]-1,parts[1]):0;
- return {title:r.作品名,character:r.キャラクター||'',date:shownDate,sortDate,genre:r.ジャンル||'その他',players:parseInt((r.人数||'').normalize('NFKC'),10)||0,score:Number(r.評価)||0,link,image:/^https?:\/\//.test(r.画像)?r.画像:match?(covers['https://mdms.jp/scenarios/'+match[1]]||'api/cover/'+match[1]):''}
+ return {title:r.作品名,character:r.キャラクター||'',date:shownDate,sortDate,genre:r.ジャンル||'その他',players:parseInt((r.人数||'').normalize('NFKC'),10)||0,score:Number(r.評価)||0,link,image:/^https?:\/\//.test(r.画像)?r.画像:''}
  });messages[index]='';
  }catch{messages[index]='作品を読み込めませんでした。再読み込みしてください。'}render()
 }
 $('#toggle').onclick=()=>{const open=$('#toggle').getAttribute('aria-expanded')!=='true';$('#toggle').setAttribute('aria-expanded',open);$('#filters').classList.toggle('open',open)};
-async function start(){render();try{covers=await (await fetch('covers.json')).json()}catch{}await Promise.all([read('プレイ履歴',0),read('気になる',1),read('予定',2)])}start();
+async function start(){render();await Promise.all([read('プレイ履歴',0),read('気になる',1),read('予定',2)])}start();
