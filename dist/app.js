@@ -20,22 +20,43 @@ function card(r){
  title.title=r.title;character.title=r.character;character.className='character';
  if(meta.childElementCount)body.append(meta);body.append(title);if(r.character||current===0)body.append(character);article.append(cover,body);return article
 }
+let matchingRows=[];
 function render(){
+ $('#recommended').hidden=current!==0;
  $('.search').hidden=current!==0;$('#order').hidden=current!==0;
  const title=['プレイ履歴','気になる作品','プレイ予定'][current];$('h1').textContent=title;
  document.querySelectorAll('nav button').forEach((b,i)=>{b.classList.toggle('active',current===i);b.setAttribute('aria-pressed',current===i)});
  const term=$('#search').value.trim().normalize('NFKC').toLowerCase();
  const people=Number($('#players').value);
- const result=lists[current].filter(r=>(!people||(people===8?r.players>=8:r.players===people))&&(genre==='すべて'||r.genre===genre)&&r.title.normalize('NFKC').toLowerCase().includes(term)).sort((a,b)=>{
+ const result=lists[current].filter(r=>(current!==0||$('#recommended').getAttribute('aria-pressed')!=='true'||r.score>=7)&&(!people||(people===8?r.players>=8:r.players===people))&&(genre==='すべて'||r.genre===genre)&&r.title.normalize('NFKC').toLowerCase().includes(term)).sort((a,b)=>{
    if(current===1)return rank(a.genre)-rank(b.genre)||(a.players||Infinity)-(b.players||Infinity);
    if(current===2)return (a.sortDate||Infinity)-(b.sortDate||Infinity);
    return ($('#order').selectedIndex?b.score-a.score:0)||b.sortDate-a.sortDate
  });
  $('#genres').replaceChildren(...genres.map(g=>{const b=element('button',g);b.dataset.genre=g;b.classList.toggle('active',g===genre);b.setAttribute('aria-pressed',g===genre);b.onclick=()=>{genre=g;limit=24;render()};return b}));
+ matchingRows=result;
  $('#count').textContent=result.length+' 作品';$('#status').textContent=messages[current];$('#grid').replaceChildren(...result.slice(0,limit).map(card));if(!result.length)$('#grid').append(element('p','作品がありません。'));$('#more').hidden=result.length<=limit
 }
 $('nav').onclick=e=>{if(e.target.dataset.list!==undefined){current=Number(e.target.dataset.list);genre='すべて';$('#search').value='';$('#players').value='';limit=24;render()}};
-$('#players').onchange=$('#search').oninput=$('#order').onchange=()=>{limit=24;render()};$('#more').onclick=()=>{limit+=24;render()};
+$('#players').onchange=$('#search').oninput=$('#order').onchange=()=>{limit=24;render()};function appendNextPage(){
+ if(limit>=matchingRows.length)return;
+ const next=matchingRows.slice(limit,limit+24);
+ $('#grid').append(...next.map(card));
+ limit+=next.length;
+ $('#more').hidden=limit>=matchingRows.length;
+}
+$('#more').onclick=appendNextPage;
+if('IntersectionObserver' in window){
+ const observer=new IntersectionObserver(entries=>{
+   if(entries.some(entry=>entry.isIntersecting))appendNextPage();
+ });
+ observer.observe($('#more'));
+}
+$('#recommended').onclick=e=>{
+ const button=e.currentTarget;
+ button.setAttribute('aria-pressed',button.getAttribute('aria-pressed')!=='true');
+ limit=24;render();
+};
 let prev=0;window.addEventListener('scroll',()=>{const y=Math.max(0,window.scrollY);if(Math.abs(y-prev)>4||y===0){$('header').classList.toggle('hiddenhead',y>60&&y>prev);prev=y}},{passive:true});
 function csv(t){let out=[],row=[],v='',q=false;for(let i=0;i<t.length;i++){let c=t[i];if(c==='"'){if(q&&t[i+1]==='"'){v+='"';i++}else q=!q}else if(!q&&c===','){row.push(v);v=''}else if(!q&&c==='\n'){row.push(v.trim());out.push(row);row=[];v=''}else v+=c}row.push(v.trim());out.push(row);return out}
 const sheetBase='https://docs.google.com/spreadsheets/d/1K9HapJ5P6Xvpvs0k0T-is2v-oNckiwakRXoBhN0d9Cc/gviz/tq?tqx=out:csv&sheet=';
