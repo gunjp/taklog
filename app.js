@@ -1,6 +1,11 @@
 const $=s=>document.querySelector(s);
 const element=(tag,text='')=>Object.assign(document.createElement(tag),{textContent:text});
-let lists=[[],[],[]],current=0,genre='すべて',limit=24;
+const tabPaths = ['/', '/wish', '/plan'];
+function tabFromLocation() {
+  const path = location.pathname.replace('/index.html', '').replace(/\/$/, '') || '/';
+  return Math.max(0, tabPaths.indexOf(path));
+}
+let lists=[[],[],[]],current=tabFromLocation(),genre='すべて',limit=24;
 const genres=['すべて','マダミス','ストプレ','TRPG','オフライン'];
 const messages=lists.map(()=>'読み込み中…');
 const wishOrder=['マダミス','ストプレ','オフライン','TRPG'];
@@ -31,14 +36,40 @@ function render(){
  const result=lists[current].filter(r=>(current!==0||$('#recommended').getAttribute('aria-pressed')!=='true'||r.score>=7)&&(!people||(people===8?r.players>=8:r.players===people))&&(genre==='すべて'||r.genre===genre)&&r.title.normalize('NFKC').toLowerCase().includes(term)).sort((a,b)=>{
    if(current===1)return rank(a.genre)-rank(b.genre)||(a.players||Infinity)-(b.players||Infinity);
    if(current===2)return (a.sortDate||Infinity)-(b.sortDate||Infinity);
-   return ($('#order').selectedIndex?b.score-a.score:0)||b.sortDate-a.sortDate
+   return (ratingFirst?b.score-a.score:0)||b.sortDate-a.sortDate
  });
  $('#genres').replaceChildren(...genres.map(g=>{const b=element('button',g);b.dataset.genre=g;b.classList.toggle('active',g===genre);b.setAttribute('aria-pressed',g===genre);b.onclick=()=>{genre=g;limit=24;render()};return b}));
  matchingRows=result;
  $('#count').textContent=result.length+' 作品';$('#status').textContent=messages[current];$('#grid').replaceChildren(...result.slice(0,limit).map(card));if(!result.length)$('#grid').append(element('p','作品がありません。'));$('#more').hidden=result.length<=limit
 }
-$('nav').onclick=e=>{if(e.target.dataset.list!==undefined){current=Number(e.target.dataset.list);genre='すべて';$('#search').value='';$('#players').value='';limit=24;render()}};
-$('#players').onchange=$('#search').oninput=$('#order').onchange=()=>{limit=24;render()};function appendNextPage(){
+function switchTab(index) {
+  current = index;
+  genre = 'すべて';
+  $('#search').value = '';
+  $('#players').value = '';
+  limit = 24;
+  render();
+}
+$('nav').onclick = event => {
+  const button = event.target.closest('button[data-list]');
+  if (!button) return;
+  const index = Number(button.dataset.list);
+  if (index !== current) history.pushState(null, '', tabPaths[index] + location.search);
+  switchTab(index);
+};
+window.addEventListener('popstate', () => switchTab(tabFromLocation()));
+let ratingFirst=false;
+$('#order').onclick=event=>{
+  const selected=event.target.closest('button');
+  if(!selected)return;
+  ratingFirst=selected.value==='rating';
+  for(const button of $('#order').children){
+    button.setAttribute('aria-pressed',button===selected);
+  }
+  limit=24;
+  render();
+};
+$('#players').onchange=$('#search').oninput=()=>{limit=24;render()};function appendNextPage(){
  if(limit>=matchingRows.length)return;
  const next=matchingRows.slice(limit,limit+24);
  $('#grid').append(...next.map(card));
